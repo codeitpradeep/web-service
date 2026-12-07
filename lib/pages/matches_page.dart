@@ -329,7 +329,7 @@ class _MatchesPageState extends State<MatchesPage> {
         crossAxisCount: isMobile ? 1 : 4,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.7,
+        childAspectRatio: isMobile ? 0.55 : 0.7,
       ),
       itemCount:
           _visibleMatchCount + (_visibleMatchCount < _matches.length ? 1 : 0),
