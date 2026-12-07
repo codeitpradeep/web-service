@@ -29,7 +29,7 @@ class _SplashPageState extends State<SplashPage> {
       final profile =
           await Supabase.instance.client
                   .from('profiles')
-                  .select()
+                  .select('full_name')
                   .eq('id', session.user.id)
                   .single()
               as Map<String, dynamic>?;

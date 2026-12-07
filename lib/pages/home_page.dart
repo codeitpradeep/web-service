@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_web_project/main.dart';
@@ -18,6 +19,7 @@ class _HomePageState extends State<HomePage> {
   Map<String, dynamic>? _matchResult;
   final Map<String, dynamic> _allMatchData = {};
   bool _isResultShown = false;
+  bool _isMatchDataLoading = false;
 
   final List<String> _nachathramOptions = [
     'அஸ்வினி', //yes
@@ -79,84 +81,50 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _loadAllMatchData();
-  }
-
-  Future<void> _loadAllMatchData() async {
-    final jsonFiles = [
-      'assets/output_1.json',
-      'assets/output_2.json',
-      'assets/output_3.json',
-      'assets/output_4.json',
-      'assets/output_5.json',
-      'assets/output_6.json',
-      'assets/output_7.json',
-      'assets/output_9.json',
-      'assets/output_10.json',
-      'assets/output_11.json',
-      'assets/output_12.json',
-      'assets/output_13.json',
-      'assets/output_14.json',
-      'assets/output_15.json',
-      'assets/output_16.json',
-      'assets/output_17.json',
-      'assets/output_18.json',
-      'assets/output_19.json',
-      'assets/output_20.json',
-      'assets/output_21.json',
-      'assets/output_22.json',
-      'assets/output_23.json',
-      'assets/output_24.json',
-      'assets/output_25.json',
-      'assets/output_26.json',
-      'assets/output_27.json',
-      'assets/output_28.json',
-      'assets/output_29.json',
-      'assets/output_30.json',
-      'assets/output_31.json',
-      'assets/output_32.json',
-      'assets/output_33.json',
-      'assets/output_34.json',
-      'assets/output_35.json',
-      'assets/output_36.json',
-      'assets/output_37.json',
-      'assets/output_38.json',
-      'assets/output_39.json',
-      'assets/output_40.json',
-      'assets/output_41.json',
-      'assets/output_42.json',
-      'assets/output_43.json',
-      'assets/output_44.json',
-      'assets/output_45.json',
-      'assets/output_46.json',
-      'assets/output_47.json',
-      'assets/output_48.json',
-      'assets/output_49.json',
-      'assets/output_50.json',
-      'assets/output_51.json',
-      'assets/output_52.json',
-      'assets/output_53.json',
-      'assets/output_54.json',
-      'assets/output_55.json',
-    ];
-
-    for (var file in jsonFiles) {
-      try {
-        final String response = await rootBundle.loadString(file);
-        final data = await json.decode(response) as List;
-        for (var item in data) {
-          _allMatchData.addAll(item);
-        }
-      } catch (e) {
-        // Handle potential errors like file not found or invalid JSON
-        print('Error loading match data from $file: $e');
-      }
-    }
   }
 
   Future<void> _findMatch() async {
-    if (_boyNachathram == null || _girlNachathram == null) {
+    if (_boyNachathram == null ||
+        _girlNachathram == null ||
+        _isMatchDataLoading) {
       return;
+    }
+
+    if (_allMatchData.isEmpty) {
+      setState(() {
+        _isMatchDataLoading = true;
+      });
+
+      try {
+        final compressedData = await rootBundle.load(
+          'assets/match_data.json.gz',
+        );
+        final bytes = compressedData.buffer.asUint8List(
+          compressedData.offsetInBytes,
+          compressedData.lengthInBytes,
+        );
+        final decodedData = GZipDecoder().decodeBytes(bytes);
+        final matchData =
+            jsonDecode(utf8.decode(decodedData)) as Map<String, dynamic>;
+        _allMatchData.addAll(matchData);
+      } catch (error, stackTrace) {
+        debugPrint('Failed to load match data: $error\n$stackTrace');
+        if (!mounted) return;
+        setState(() {
+          _isMatchDataLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Match data could not be loaded. Please try again.'),
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isMatchDataLoading = false;
+      });
     }
 
     final key = '${_boyNachathram}_${_girlNachathram}';
@@ -306,7 +274,9 @@ class _HomePageState extends State<HomePage> {
                                   SizedBox(
                                     width: double.infinity,
                                     child: ElevatedButton(
-                                      onPressed: _findMatch,
+                                      onPressed: _isMatchDataLoading
+                                          ? null
+                                          : _findMatch,
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: AppColors.primary500,
                                         foregroundColor: Colors.white,
@@ -325,7 +295,11 @@ class _HomePageState extends State<HomePage> {
                                           40,
                                         ), // h-10, width will be handled by parent
                                       ),
-                                      child: const Text('Match'),
+                                      child: Text(
+                                        _isMatchDataLoading
+                                            ? 'Loading...'
+                                            : 'Match',
+                                      ),
                                     ),
                                   ), // self-end h-10
                                 ],

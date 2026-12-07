@@ -665,7 +665,7 @@ class _UserDashboardPageState extends State<UserDashboardPage>
                               else if (matchScore != null &&
                                   matchScore != 'N/A')
                                 Text(
-                                  'Match Score: $matchScore',
+                                  'திருமணப் பொருத்தம்-Match: $matchScore',
                                   style: AppTextStyles.cardTitle.copyWith(
                                     fontSize: 16,
                                     color: AppColors.primary500,

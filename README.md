@@ -9,6 +9,15 @@ flutter pub get
 flutter run -d chrome
 ```
 
+## Match data
+
+The home page loads the compressed match dataset only when a match is requested.
+After changing any `assets/output_*.json` source file, regenerate it with:
+
+```shell
+python build_match_data.py
+```
+
 ## Deploy to GitHub Pages
 
 The workflow in `.github/workflows/deploy.yml` builds the Flutter web app and deploys it to GitHub Pages when you push to `main` or `master`. It also supports manual runs from the repository's **Actions** tab.
