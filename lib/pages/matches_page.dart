@@ -511,20 +511,6 @@ class _MatchesPageState extends State<MatchesPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Overall factors',
-                                      style: AppTextStyles.sectionTitle,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (summary.isEmpty)
-                                      const Text(
-                                        'Summary details are not available.',
-                                      )
-                                    else if (isMobile)
-                                      _buildMobileSummaryTable(summary)
-                                    else
-                                      _buildSummaryTable(summary),
-                                    const SizedBox(height: 20),
-                                    Text(
                                       'Porutham details',
                                       style: AppTextStyles.sectionTitle,
                                     ),
@@ -537,6 +523,20 @@ class _MatchesPageState extends State<MatchesPage> {
                                       _buildMobileDetailsTable(details)
                                     else
                                       _buildDetailsTable(details),
+                                    const SizedBox(height: 20),
+                                    Text(
+                                      'Overall factors',
+                                      style: AppTextStyles.sectionTitle,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (summary.isEmpty)
+                                      const Text(
+                                        'Summary details are not available.',
+                                      )
+                                    else if (isMobile)
+                                      _buildMobileSummaryTable(summary)
+                                    else
+                                      _buildSummaryTable(summary),
                                   ],
                                 )
                               : const SizedBox.shrink(),
@@ -742,7 +742,7 @@ class _MatchesPageState extends State<MatchesPage> {
         crossAxisCount: isMobile ? 1 : 4,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: isMobile ? 0.55 : 0.7,
+        childAspectRatio: isMobile ? 0.6 : 0.7,
       ),
       itemCount:
           _visibleMatchCount + (_visibleMatchCount < _matches.length ? 1 : 0),
@@ -857,6 +857,7 @@ class _MatchesPageState extends State<MatchesPage> {
                           child: Opacity(
                             opacity: hasPoruthamData ? 1 : 0.55,
                             child: Container(
+                              width: double.infinity,
                               decoration: BoxDecoration(
                                 gradient: _insightGradient,
                                 borderRadius: BorderRadius.circular(8),
@@ -907,47 +908,56 @@ class _MatchesPageState extends State<MatchesPage> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            if (_userProfile?.approvalStatus ==
-                                'pending_approval') {
-                              showDialog(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Pending Approval'),
-                                  content: const Text(
-                                    'Please Contact : 1111111111 Your profile is currently pending approval. You cannot view other profiles until it is approved.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('OK'),
+                        child: SizedBox(
+                          height: 40,
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              if (_userProfile?.approvalStatus ==
+                                  'pending_approval') {
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text('Pending Approval'),
+                                    content: const Text(
+                                      'Please Contact : 1111111111 Your profile is currently pending approval. You cannot view other profiles until it is approved.',
                                     ),
-                                  ],
-                                ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text('OK'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                return;
+                              }
+                              Navigator.of(
+                                context,
+                                rootNavigator: true,
+                              ).pushNamed(
+                                AppRoutes.profileView,
+                                arguments: profile,
                               );
-                              return;
-                            }
-                            Navigator.of(
-                              context,
-                              rootNavigator: true,
-                            ).pushNamed(
-                              AppRoutes.profileView,
-                              arguments: profile,
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary500,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary500,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 0,
+                                horizontal: 8,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            'View Profile',
-                            style: AppTextStyles.buttonText.copyWith(
-                              fontSize: 14,
+                            child: Text(
+                              'View Profile',
+                              style: AppTextStyles.buttonText.copyWith(
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),
