@@ -32,3 +32,20 @@ The workflow sets Flutter's base href for either kind of Pages site and includes
 ## Backend configuration
 
 The web app connects directly to Supabase. Configure appropriate database policies and authentication redirect URLs for your deployed Pages URL. Never put passwords, service-role keys, or other private credentials in this public client app. Any credentials previously committed to a repository should be rotated; deleting them from a file does not remove them from Git history.
+
+### Admin password resets
+
+The admin panel resets a user's Supabase Auth password through the
+`admin-reset-password` Edge Function. Deploy it to the same Supabase project
+with the Supabase CLI:
+
+```shell
+supabase link --project-ref <project-ref>
+supabase functions deploy admin-reset-password
+```
+
+The function verifies the caller's Supabase session and their `admin` role in
+the `profiles` table before using the server-side service-role key to update a
+password. Keep that key in Supabase's function environment; never add it to the
+Flutter app. Admins should share the temporary password with the user through
+a secure channel.

@@ -53,7 +53,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
           .select('role')
           .eq('id', user.id)
           .single();
-      
+
       if (data['role'] != 'admin') {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -63,8 +63,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
         }
       }
     } catch (e) {
-       // Handle error or redirect
-       if (mounted) Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
+      // Handle error or redirect
+      if (mounted)
+        Navigator.of(context).pushReplacementNamed(AppRoutes.dashboard);
     }
   }
 
@@ -786,44 +787,66 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
               // "Create New Profile" button removed as it requires Auth registration logic
               // which is not handled by CreateEditProfilePage (it only updates).
               const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.secondary200),
-                ),
-                child: DataTable(
-                  columns: const [
-                    DataColumn(label: Text('ID')),
-                    DataColumn(label: Text('Name')),
-                    DataColumn(label: Text('Date of Birth')),
-                    DataColumn(label: Text('Gender')),
-                    DataColumn(label: Text('City')),
-                    DataColumn(label: Text('Actions')),
-                  ],
-                  rows: profiles.map((profile) {
-                    return DataRow(
-                      cells: [
-                        DataCell(Text(profile['id']?.toString() ?? 'N/A')),
-                        DataCell(
-                          Text(profile['full_name']?.toString() ?? 'N/A'),
-                        ),
-                        DataCell(
-                          Text(
-                            profile['date_of_birth'] != null
-                                ? DateFormat('dd-MM-yyyy, hh:mm a').format(
-                                    DateTime.parse(profile['date_of_birth']),
-                                  )
-                                : 'N/A',
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.secondary200),
+                  ),
+                  child: DataTable(
+                    columns: const [
+                      DataColumn(label: Text('ID')),
+                      DataColumn(label: Text('Name')),
+                      DataColumn(label: Text('Date of Birth')),
+                      DataColumn(label: Text('Gender')),
+                      DataColumn(label: Text('City')),
+                      DataColumn(label: Text('Actions')),
+                    ],
+                    rows: profiles.map((profile) {
+                      return DataRow(
+                        cells: [
+                          DataCell(Text(profile['id']?.toString() ?? 'N/A')),
+                          DataCell(
+                            Text(profile['full_name']?.toString() ?? 'N/A'),
                           ),
-                        ),
-                        DataCell(Text(profile['gender']?.toString() ?? 'N/A')),
-                        DataCell(Text(profile['city']?.toString() ?? 'N/A')),
-                        DataCell(_buildActionButtons(profile)),
-                      ],
-                    );
-                  }).toList(),
+                          DataCell(
+                            Text(
+                              profile['date_of_birth'] != null
+                                  ? DateFormat('dd-MM-yyyy, hh:mm a').format(
+                                      DateTime.parse(profile['date_of_birth']),
+                                    )
+                                  : 'N/A',
+                            ),
+                          ),
+                          DataCell(
+                            Text(profile['gender']?.toString() ?? 'N/A'),
+                          ),
+                          DataCell(Text(profile['city']?.toString() ?? 'N/A')),
+                          DataCell(
+                            Row(
+                              children: [
+                                _buildActionButtons(profile),
+                                IconButton(
+                                  icon: const Icon(Icons.lock_reset),
+                                  tooltip: 'Reset password',
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () => _resetUserPassword(
+                                          profile['id'] as String,
+                                          profile['full_name']?.toString() ??
+                                              'this user',
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
             ],
@@ -869,6 +892,36 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
           ),
       ],
     );
+  }
+
+  Future<void> _resetUserPassword(String userId, String userName) async {
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => _ResetPasswordDialog(userName: userName),
+    );
+
+    if (password == null || !mounted) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client.functions.invoke(
+        'admin-reset-password',
+        body: {'userId': userId, 'password': password},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password reset for $userName.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not reset password: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Profile _profileFromMap(Map<String, dynamic> profileData) {
@@ -935,6 +988,95 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.userName});
+
+  final String userName;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      Navigator.of(context).pop(_passwordController.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Reset password for ${widget.userName}'),
+      content: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Choose a temporary password, then share it with the user '
+                  'through a secure channel.',
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: true,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'New password'),
+                  validator: (value) {
+                    if (value == null ||
+                        value.length < 8 ||
+                        value.length > 128) {
+                      return 'Use 8 to 128 characters';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _confirmPasswordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                  ),
+                  validator: (value) {
+                    if (value != _passwordController.text) {
+                      return 'Passwords do not match';
+                    }
+                    return null;
+                  },
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Reset password')),
+      ],
     );
   }
 }

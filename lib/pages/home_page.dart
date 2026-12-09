@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,12 +15,21 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  static const LinearGradient _insightGradient = LinearGradient(
+    colors: [Color(0xFF5146D8), Color(0xFF8C4CCB), Color(0xFFD64FA5)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   String? _boyNachathram;
   String? _girlNachathram;
   Map<String, dynamic>? _matchResult;
   final Map<String, dynamic> _allMatchData = {};
+  final ScrollController _pageScrollController = ScrollController();
+  final GlobalKey _matchResultKey = GlobalKey();
   bool _isResultShown = false;
   bool _isMatchDataLoading = false;
+  bool _showMatchDetails = false;
 
   final List<String> _nachathramOptions = [
     'அஸ்வினி', //yes
@@ -81,6 +91,12 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+  }
+
+  @override
+  void dispose() {
+    _pageScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _findMatch() async {
@@ -146,7 +162,342 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _matchResult = newMatchResult;
       _isResultShown = true;
+      _showMatchDetails = false;
     });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final resultContext = _matchResultKey.currentContext;
+      if (mounted && resultContext != null) {
+        Scrollable.ensureVisible(
+          resultContext,
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeInOutCubic,
+          alignment: 0.08,
+        );
+      }
+    });
+  }
+
+  Widget _buildMatchResultSection() {
+    final result = _matchResult;
+    final key = '${_boyNachathram}_${_girlNachathram}';
+    final score = result?['matchscore_$key']?.toString();
+    final rawSummary = result?['porutham_$key'];
+    final summary = rawSummary is Map
+        ? Map<String, dynamic>.from(rawSummary)
+        : <String, dynamic>{};
+    final rawDetails = result?['porutham_details_$key'];
+    final details = rawDetails is List ? rawDetails : <dynamic>[];
+    final isMobile = ResponsiveLayout.isMobile(context);
+
+    return Padding(
+      key: _matchResultKey,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: const BoxDecoration(gradient: _insightGradient),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome, color: Colors.white),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'DATA-BASED MATCH INSIGHTS',
+                          style: AppTextStyles.cardTitle.copyWith(
+                            color: Colors.white,
+                            fontSize: 12,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Porutham analysis',
+                          style: AppTextStyles.sectionTitle.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          'பெண்: ${_girlNachathram ?? '—'}  ·  பையன்: ${_boyNachathram ?? '—'}',
+                          style: AppTextStyles.cardSubtitle.copyWith(
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      score ?? 'N/A',
+                      style: AppTextStyles.cardTitle.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F1FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE5DDFB)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome,
+                          color: Color(0xFF7056D8),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AnimatedTextKit(
+                            isRepeatingAnimation: false,
+                            displayFullTextOnTap: true,
+                            animatedTexts: [
+                              TypewriterAnimatedText(
+                                result == null
+                                    ? 'No stored Porutham result is available for this star combination.'
+                                    : 'The stored Porutham data shows a score of ${score ?? 'N/A'} across ${details.length} factors. Here is the full breakdown.',
+                                speed: const Duration(milliseconds: 18),
+                                cursor: '|',
+                                textStyle: AppTextStyles.bodyText.copyWith(
+                                  color: AppColors.textColor,
+                                ),
+                              ),
+                            ],
+                            onFinished: () {
+                              if (mounted) {
+                                setState(() {
+                                  _showMatchDetails = true;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _showMatchDetails && result != null
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Porutham details',
+                                style: AppTextStyles.sectionTitle,
+                              ),
+                              const SizedBox(height: 8),
+                              if (details.isEmpty)
+                                const Text(
+                                  'Detailed results are not available.',
+                                )
+                              else if (isMobile)
+                                _buildMobilePoruthamTable(details)
+                              else
+                                _buildPoruthamTable(details),
+                              const SizedBox(height: 20),
+                              Text(
+                                'Overall factors',
+                                style: AppTextStyles.sectionTitle,
+                              ),
+                              const SizedBox(height: 8),
+                              if (summary.isEmpty)
+                                const Text('Summary details are not available.')
+                              else if (isMobile)
+                                _buildMobileSummaryTable(summary)
+                              else
+                                _buildSummaryTable(summary),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPoruthamTable(List<dynamic> details) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        dataRowMinHeight: 96,
+        dataRowMaxHeight: 160,
+        columns: const [
+          DataColumn(label: Text('பொருத்தம்')),
+          DataColumn(label: Text('முடிவு')),
+        ],
+        rows: details.whereType<Map>().map((detail) {
+          return DataRow(
+            cells: [
+              DataCell(_buildPoruthamDescription(detail)),
+              DataCell(Text(_homeMapValue(detail, 'முடிவு'))),
+            ],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildMobilePoruthamTable(List<dynamic> details) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Table(
+        border: TableBorder.all(color: AppColors.secondary200),
+        defaultVerticalAlignment: TableCellVerticalAlignment.top,
+        columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(1)},
+        children: [
+          _homeTableRow(const ['பொருத்தம்', 'முடிவு'], isHeader: true),
+          ...details.whereType<Map>().map(
+            (detail) => TableRow(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: _buildPoruthamDescription(detail),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    _homeMapValue(detail, 'முடிவு'),
+                    style: AppTextStyles.cardSubtitle.copyWith(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPoruthamDescription(Map detail) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _homeMapValue(detail, 'பொருத்தம்'),
+          style: AppTextStyles.cardTitle.copyWith(color: AppColors.primary500),
+        ),
+        const SizedBox(height: 4),
+        Text('பெண் / Girl: ${_homeMapValue(detail, 'பெண்')}'),
+        Text('பையன் / Boy: ${_homeMapValue(detail, 'பையன்')}'),
+        Text('வாழ்க்கை பகுதி: ${_homeMapValue(detail, 'வாழ்க்கை பகுதி')}'),
+      ],
+    );
+  }
+
+  Widget _buildSummaryTable(Map<String, dynamic> summary) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columns: const [
+          DataColumn(label: Text('Factor')),
+          DataColumn(label: Text('பெண் - Girl')),
+          DataColumn(label: Text('பையன் - Boy')),
+        ],
+        rows: summary.entries.map((entry) {
+          final values = entry.value is Map ? entry.value as Map : const {};
+          return DataRow(
+            cells: [
+              DataCell(Text(entry.key)),
+              DataCell(Text(_homeMapValue(values, 'பெண்'))),
+              DataCell(Text(_homeMapValue(values, 'பையன்'))),
+            ],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildMobileSummaryTable(Map<String, dynamic> summary) {
+    return SizedBox(
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Table(
+          border: TableBorder.all(color: AppColors.secondary200),
+          columnWidths: const {
+            0: FlexColumnWidth(1.4),
+            1: FlexColumnWidth(1),
+            2: FlexColumnWidth(1),
+          },
+          children: [
+            _homeTableRow(const [
+              'Factor',
+              'பெண் / Girl',
+              'பையன் / Boy',
+            ], isHeader: true),
+            ...summary.entries.map((entry) {
+              final values = entry.value is Map ? entry.value as Map : const {};
+              return _homeTableRow([
+                entry.key,
+                _homeMapValue(values, 'பெண்'),
+                _homeMapValue(values, 'பையன்'),
+              ]);
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  TableRow _homeTableRow(List<String> cells, {bool isHeader = false}) {
+    final style = isHeader
+        ? AppTextStyles.cardTitle.copyWith(fontSize: 12)
+        : AppTextStyles.cardSubtitle.copyWith(fontSize: 13);
+    return TableRow(
+      decoration: isHeader
+          ? const BoxDecoration(color: AppColors.secondary100)
+          : null,
+      children: cells
+          .map(
+            (value) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Text(value, style: style),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  String _homeMapValue(Map values, String key) {
+    return values[key]?.toString() ?? '—';
   }
 
   void _resetMatch() {
@@ -155,6 +506,7 @@ class _HomePageState extends State<HomePage> {
       _girlNachathram = null;
       _matchResult = null;
       _isResultShown = false;
+      _showMatchDetails = false;
     });
   }
 
@@ -162,6 +514,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     // The Scaffold is now provided by MainLayout, so we remove it from here.
     return SingleChildScrollView(
+      controller: _pageScrollController,
       child: Column(
         children: [
           // Hero Section
@@ -273,32 +626,54 @@ class _HomePageState extends State<HomePage> {
                                   const SizedBox(height: 8),
                                   SizedBox(
                                     width: double.infinity,
-                                    child: ElevatedButton(
-                                      onPressed: _isMatchDataLoading
-                                          ? null
-                                          : _findMatch,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.primary500,
-                                        foregroundColor: Colors.white,
-                                        textStyle: AppTextStyles.buttonText,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                          vertical: 10,
-                                        ),
-                                        shape: RoundedRectangleBorder(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: _insightGradient,
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0x305146D8),
+                                            blurRadius: 10,
+                                            offset: Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          onTap:
+                                              _isMatchDataLoading ||
+                                                  _boyNachathram == null ||
+                                                  _girlNachathram == null
+                                              ? null
+                                              : _findMatch,
                                           borderRadius: BorderRadius.circular(
-                                            8,
+                                            10,
+                                          ),
+                                          child: SizedBox(
+                                            height: 48,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(
+                                                  Icons.auto_awesome,
+                                                  color: Colors.white,
+                                                  size: 19,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  _isMatchDataLoading
+                                                      ? 'Calculating...'
+                                                      : 'Match Insights',
+                                                  style: AppTextStyles
+                                                      .buttonText
+                                                      .copyWith(fontSize: 15),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        minimumSize: const Size(
-                                          0,
-                                          40,
-                                        ), // h-10, width will be handled by parent
-                                      ),
-                                      child: Text(
-                                        _isMatchDataLoading
-                                            ? 'Loading...'
-                                            : 'Match',
                                       ),
                                     ),
                                   ), // self-end h-10
@@ -314,128 +689,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          // Match Result Section
-          if (_matchResult != null)
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Match Result', style: AppTextStyles.sectionTitle),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Score: ${_matchResult!['matchscore_${_boyNachathram}_${_girlNachathram}']}',
-                    style: AppTextStyles.headline1.copyWith(
-                      color: AppColors.primary500,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text('Other Details', style: AppTextStyles.sectionTitle),
-                  const SizedBox(height: 16),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text(' ')),
-                        DataColumn(label: Text('பெண் - Girl')),
-                        DataColumn(label: Text('பையன் - Boy')),
-                      ],
-                      rows:
-                          (_matchResult!['porutham_${_boyNachathram}_${_girlNachathram}']
-                                  as Map<String, dynamic>)
-                              .entries
-                              .map(
-                                (entry) => DataRow(
-                                  cells: [
-                                    DataCell(Text(entry.key)),
-                                    DataCell(
-                                      Text(
-                                        entry.value is Map
-                                            ? (entry.value as Map)['பெண்']
-                                                      ?.toString() ??
-                                                  ''
-                                            : '',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        entry.value is Map
-                                            ? (entry.value as Map)['பையன்']
-                                                      ?.toString() ??
-                                                  ''
-                                            : '',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                              .toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text('Porutham')),
-                        DataColumn(label: Text('பெண் - Girl')),
-                        DataColumn(label: Text('பையன் - Boy')),
-                        DataColumn(label: Text('Result')),
-                        DataColumn(label: Text('Score')),
-                      ],
-                      rows:
-                          (_matchResult!['porutham_details_${_boyNachathram}_${_girlNachathram}']
-                                  as List)
-                              .map(
-                                (detail) => DataRow(
-                                  cells: [
-                                    DataCell(
-                                      Text(
-                                        detail is Map
-                                            ? detail['பொருத்தம்']?.toString() ??
-                                                  ''
-                                            : '',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        detail is Map
-                                            ? detail['பெண்']?.toString() ?? ''
-                                            : '',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        detail is Map
-                                            ? detail['பையன்']?.toString() ?? ''
-                                            : '',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        detail is Map
-                                            ? detail['முடிவு']?.toString() ?? ''
-                                            : '',
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        detail is Map
-                                            ? detail['பெற்ற மதிப்பெண்']
-                                                      ?.toString() ??
-                                                  ''
-                                            : '',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                              .toList(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          if (_isResultShown) _buildMatchResultSection(),
 
           // Featured Profiles Section
           Container(
